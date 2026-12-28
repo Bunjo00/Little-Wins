@@ -23,7 +23,7 @@ Open `index.html` to try it straight away. Until step 1 is done, everything stay
 
 ## The look
 
-There are five themes. The one you pick is what they see first; they can pick another on each device. To change colours or add a theme, edit `THEMES` near the top of the script in `index.html`.
+There are five themes, each with a day and a night version. Until someone picks Day or Night, it follows the device. The one you pick is what they see first; they can pick another on each device. To change colours or add a theme, edit `THEMES` near the top of the script in `index.html`.
 
 ## Keeping it private
 

@@ -67,6 +67,9 @@ canvas.gone{opacity:0;pointer-events:none}
 @keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-4px)}}
 .under .pal,.stack>.pal{width:96px;margin:0 auto}
 .stack>.pal{margin:0}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--paper);border-radius:999px;padding:5px;margin-bottom:10px}
+.modes button{border:0;background:none;border-radius:999px;min-height:44px;font-weight:600}
+.modes button[aria-pressed=true]{background:var(--mark);color:var(--on-mark)}
 .moods{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .moods button{border:3px solid transparent;background:var(--paper);border-radius:22px;padding:8px 2px;font-size:.86rem;line-height:1.15;font-weight:500;display:grid;justify-items:center;gap:4px;align-content:start}
 .moods button[aria-pressed=true]{border-color:var(--mark)}
@@ -121,11 +124,16 @@ function toast(m){ const t=$("#toast"); t.textContent=m; t.hidden=false; clearTi
 
 /* ---------- themes: change colours or add your own here ---------- */
 const THEMES={
-  berry:{name:"Berry milk",page:"#ffe1e9",paper:"#fffafb",ink:"#5b2338",soft:"#874a60",line:"#f3bccb",wash:"#ffeef2",mark:"#c9305f",hard:"#a97c93",foil1:"#f8a8be",foil2:"#ffdbe4",foilInk:"#5b2338",stamps:["#ff9db5","#ffbfa3","#ffb0da","#f9a5a5"]},
-  star:{name:"Starry night",dark:true,page:"#252250",paper:"#353169",ink:"#f5f0ff",soft:"#c9c1ee",line:"#5b559c",wash:"#403b7c",mark:"#ffd27a",onMark:"#3a2600",hard:"#a9a1e0",foil1:"#968dda",foil2:"#cdc6f8",foilInk:"#221e4b",stamps:["#ffd98a","#ffb8d9","#b7c4ff","#a9e6e0"]},
-  clover:{name:"Lucky clover",page:"#d9eed3",paper:"#fbfff8",ink:"#27452f",soft:"#4c6850",line:"#b7d8af",wash:"#ebf7e6",mark:"#2f7d4b",hard:"#7f9f84",foil1:"#9fd097",foil2:"#d9f0cf",foilInk:"#224029",stamps:["#a5d99a","#cbe18c","#f8de8b","#9edcc0"]},
-  cloud:{name:"Soft clouds",page:"#d5eafb",paper:"#fafdff",ink:"#23406a",soft:"#4a6188",line:"#b0d0ed",wash:"#e8f4fd",mark:"#2f6bbb",hard:"#7f9cc4",foil1:"#9ccbf4",foil2:"#dceefd",foilInk:"#1f3a61",stamps:["#a9d4fb","#c6c9ff","#ffcfe0","#b5e8ec"]},
-  daisy:{name:"Peach daisy",page:"#ffe4cc",paper:"#fffaf5",ink:"#5d3420",soft:"#80543f",line:"#f3c59f",wash:"#fff0e2",mark:"#bb4a19",hard:"#b58d75",foil1:"#ffbd8c",foil2:"#ffe3c6",foilInk:"#5d3420",stamps:["#ffc08f","#ffd97f","#ffb0a3","#e9c3f0"]}
+  berry:{name:"Berry milk",page:"#ffe1e9",paper:"#fffafb",ink:"#5b2338",soft:"#874a60",line:"#f3bccb",wash:"#ffeef2",mark:"#c9305f",hard:"#a97c93",foil1:"#f8a8be",foil2:"#ffdbe4",foilInk:"#5b2338",stamps:["#ff9db5","#ffbfa3","#ffb0da","#f9a5a5"],
+    night:{page:"#3a1a2b",paper:"#4f2a3d",ink:"#fff0f4",soft:"#e3b9c8",line:"#7d4a62",wash:"#5e3549",mark:"#ff9db5",onMark:"#3a0f1f",hard:"#c595ab",foil1:"#c9748f",foil2:"#eeb0c2",foilInk:"#3a0f1f"}},
+  star:{name:"Little stars",page:"#e4ddfa",paper:"#fdfcff",ink:"#372f6b",soft:"#5d5491",line:"#c9bff0",wash:"#f1edfe",mark:"#6a4fc4",hard:"#948bc4",foil1:"#b9adf0",foil2:"#e4ddfd",foilInk:"#322a66",stamps:["#ffd98a","#ffb8d9","#b7c4ff","#a9e6e0"],
+    night:{page:"#252250",paper:"#353169",ink:"#f5f0ff",soft:"#c9c1ee",line:"#5b559c",wash:"#403b7c",mark:"#ffd27a",onMark:"#3a2600",hard:"#a9a1e0",foil1:"#968dda",foil2:"#cdc6f8",foilInk:"#221e4b"}},
+  clover:{name:"Lucky clover",page:"#d9eed3",paper:"#fbfff8",ink:"#27452f",soft:"#4c6850",line:"#b7d8af",wash:"#ebf7e6",mark:"#2f7d4b",hard:"#7f9f84",foil1:"#9fd097",foil2:"#d9f0cf",foilInk:"#224029",stamps:["#a5d99a","#cbe18c","#f8de8b","#9edcc0"],
+    night:{page:"#1b3223",paper:"#274330",ink:"#f0fbee",soft:"#b5d3b5",line:"#4b6f54",wash:"#31523b",mark:"#a5e09a",onMark:"#10290f",hard:"#8fb596",foil1:"#7db57a",foil2:"#b9deb0",foilInk:"#14301b"}},
+  cloud:{name:"Soft clouds",page:"#d5eafb",paper:"#fafdff",ink:"#23406a",soft:"#4a6188",line:"#b0d0ed",wash:"#e8f4fd",mark:"#2f6bbb",hard:"#7f9cc4",foil1:"#9ccbf4",foil2:"#dceefd",foilInk:"#1f3a61",stamps:["#a9d4fb","#c6c9ff","#ffcfe0","#b5e8ec"],
+    night:{page:"#17263f",paper:"#233757",ink:"#eef6ff",soft:"#b2c8e6",line:"#45608a",wash:"#2d456b",mark:"#a9d4fb",onMark:"#0e2440",hard:"#89a5cf",foil1:"#7ba7d6",foil2:"#bcd9f4",foilInk:"#122743"}},
+  daisy:{name:"Peach daisy",page:"#ffe4cc",paper:"#fffaf5",ink:"#5d3420",soft:"#80543f",line:"#f3c59f",wash:"#fff0e2",mark:"#bb4a19",hard:"#b58d75",foil1:"#ffbd8c",foil2:"#ffe3c6",foilInk:"#5d3420",stamps:["#ffc08f","#ffd97f","#ffb0a3","#e9c3f0"],
+    night:{page:"#3b2216",paper:"#513224",ink:"#fff3e8",soft:"#e6c2aa",line:"#80553f",wash:"#603e2e",mark:"#ffc08f",onMark:"#3a1a08",hard:"#c79d83",foil1:"#d99668",foil2:"#f7cba6",foilInk:"#3a1a08"}}
 };
 const ring=(n,d,rad)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n-Math.PI/2;return `<circle cx="${(50+d*Math.cos(a)).toFixed(1)}" cy="${(52+d*Math.sin(a)).toFixed(1)}" r="${rad}"/>`}).join("");
 const BODY={
@@ -147,21 +155,26 @@ function sticker(k,color,{y=54,z=1,sleepy=false}={}){
   return t.content.firstChild;
 }
 // soft shapes pressed into the page, like a stamp in paper
-function prints(k){ const t=THEMES[k], hi=t.dark?"#fff":"#fff", lo=t.dark?"#0b0930":t.ink;
+function prints(k,t){ const hi=t.dark?"#fff":"#fff", lo=t.dark?"#0b0930":t.ink;
   const heart=`<path d="M50 84C14 60 12 24 34 22c10 0 16 10 16 10s6-10 16-10c22 2 20 38-16 62Z"/>`;
   const one=(b,x,y,s,a)=>{ const g=(dx,dy,c,o)=>`<g transform="translate(${x+dx} ${y+dy}) rotate(${a}) scale(${s}) translate(-50 -50)" fill="${c}" stroke="${c}" stroke-width="0" opacity="${o}">${b}</g>`;
     return g(-1.6,-1.6,lo,t.dark?.45:.13)+g(1.8,1.8,hi,t.dark?.16:.95)+g(0,0,t.page,1); };
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">${one(BODY[k],70,68,.8,-14)}${one(BODY[k],222,206,.95,12)}${one(heart,222,62,.42,16)}${one(heart,66,214,.46,-18)}${one(BODY[k],146,140,.32,24)}${one(ring(1,0,30),146,30,.2,0)}${one(ring(1,0,30),140,262,.24,0)}${one(ring(1,0,30),20,140,.2,0)}${one(ring(1,0,30),280,130,.16,0)}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`; }
-let theme="berry";
+let modeNow=null, theme="berry", night=false;
+const darkPref=matchMedia("(prefers-color-scheme:dark)");
 function wear(){
   let k=null; if(!S||S.role==="her") try{k=localStorage.getItem("cal-theme")}catch{}
-  k=THEMES[k]?k:S&&THEMES[S.settings.theme]?S.settings.theme:matchMedia("(prefers-color-scheme:dark)").matches?"star":"berry";
-  theme=k; const t=THEMES[k], st=document.documentElement.style;
+  k=THEMES[k]?k:S&&THEMES[S.settings.theme]?S.settings.theme:"berry";
+  let m=null; try{m=localStorage.getItem("cal-mode")}catch{} m=m||modeNow; night=m?m==="night":darkPref.matches;
+  theme=k; const t=night?{...THEMES[k],...THEMES[k].night,dark:true}:THEMES[k], st=document.documentElement.style;
   for(const v of ["page","paper","ink","soft","line","wash","mark","hard","foil1","foil2"]) st.setProperty("--"+v,t[v]);
-  st.setProperty("--foil-ink",t.foilInk); st.setProperty("--on-mark",t.onMark||"#fff"); st.setProperty("--prints",prints(k)); st.colorScheme=t.dark?"dark":"light";
+  st.setProperty("--foil-ink",t.foilInk); st.setProperty("--on-mark",t.onMark||"#fff"); st.setProperty("--prints",prints(k,t)); st.colorScheme=t.dark?"dark":"light";
 }
 function pal(o){ const s=sticker(theme,THEMES[theme].stamps[0],{z:1.15,...o}); s.classList.add("pal"); return s; }
+darkPref.addEventListener("change",()=>{ if(S&&!$("#dlg").open) render(); else wear(); });
+function modes(){ return h("div",{className:"modes",role:"group","aria-label":"Day or night"},[["day","☀️ Day"],["night","🌙 Night"]].map(([m,t])=>
+  h("button",{"aria-pressed":String((m==="night")===night),onclick:()=>{ modeNow=m; try{localStorage.setItem("cal-mode",m)}catch{} render(); $(".modes [aria-pressed=true]").focus({preventScroll:true}); }},t))); }
 function moods(){ return h("div",{className:"moods",role:"group","aria-label":"Pick a look"},Object.entries(THEMES).map(([k,t])=>
   h("button",{"aria-pressed":String(k===theme),onclick:e=>busy(e.currentTarget,async()=>{
     if(S.role==="giver"){const n={...S.settings,theme:k};await store.saveSettings(n);S.settings=n;}
@@ -419,7 +432,7 @@ function render(){
   const bar=$("#bar"); bar.hidden=REMOTE;
   if(!REMOTE){ const b=(r,t)=>h("button",{"aria-pressed":String(localRole===r),onclick:()=>{localRole=r;load();}},t);
     bar.replaceChildren(h("span",{},"Trying it out. Saved on this device only."),h("div",{className:"row"},b("giver","Your side"),b("her","Their side"))); }
-  $("#app").replaceChildren(h("div",{className:"layout"},S.role==="giver"?giverLeft():herLeft(),h("div",{},moods(),calendar()))); fresh=null;
+  $("#app").replaceChildren(h("div",{className:"layout"},S.role==="giver"?giverLeft():herLeft(),h("div",{},modes(),moods(),calendar()))); fresh=null;
 }
 function askCode(msg){
   wear();
