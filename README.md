@@ -25,6 +25,12 @@ Open `index.html` to try it straight away. Until step 1 is done, everything stay
 
 There are five themes, each with a day and a night version. Until someone picks Day or Night, it follows the device. The one you pick is what they see first; they can pick another on each device. To change colours or add a theme, edit `THEMES` near the top of the script in `index.html`.
 
+## The journal
+
+Each day has a page and a 1 to 10 mood score. Pages are locked in the browser with a password the writer chooses, and only the locked version is stored. A page is readable by you only if they share it. A forgotten password cannot be recovered, so suggest **Save a copy** now and then.
+
+If you set the database up before the journal was added, run `setup.sql` again. It keeps everything you have.
+
 ## Keeping it private
 
 - Names, messages, photos and marked days are in the database, never in this repository.

@@ -97,5 +97,69 @@ grant execute on function public.cal_open(text), public.cal_note(text, text),
   public.cal_save_note(text, text, text, jsonb), public.cal_mark(text, date, text),
   public.cal_save_settings(text, jsonb) to anon;
 
+-- Journal: entries arrive already locked with a password only the writer knows.
+alter table public.cal_config add column if not exists journal_lock jsonb;
+create table if not exists public.cal_journal (
+  day date primary key,
+  sealed text not null check (length(sealed) < 400000),
+  shared jsonb,
+  rev int not null default 1
+);
+alter table public.cal_journal enable row level security;
+revoke all on public.cal_journal from anon, authenticated;
+
+create or replace function public.cal_journal_open(k text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if public.cal_role(k) = 'giver' then
+    return jsonb_build_object('shared', (select coalesce(jsonb_object_agg(day::text, shared), '{}')
+      from public.cal_journal where shared is not null));
+  end if;
+  return jsonb_build_object(
+    'lock', (select journal_lock from public.cal_config where id = 1),
+    'entries', (select coalesce(jsonb_object_agg(day::text,
+        jsonb_build_object('sealed', sealed, 'shared', shared is not null, 'rev', rev)), '{}')
+      from public.cal_journal));
+end $$;
+
+create or replace function public.cal_journal_lock(k text, p_lock jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.cal_role(k) <> 'her' then raise exception 'NOT_ALLOWED'; end if;
+  update public.cal_config set journal_lock = p_lock where id = 1 and journal_lock is null;
+  if not found then raise exception 'ALREADY_LOCKED'; end if;
+end $$;
+
+create or replace function public.cal_journal_save(k text, p_day date, p_sealed text, p_shared jsonb, p_rev int) returns int
+language plpgsql security definer set search_path = '' as $$
+declare cur int;
+begin
+  if public.cal_role(k) <> 'her' then raise exception 'NOT_ALLOWED'; end if;
+  if p_day > (now() at time zone 'Pacific/Kiritimati')::date then raise exception 'FUTURE_DAY'; end if;
+  perform 1 from public.cal_config where id = 1 and journal_lock is not null for update;
+  if not found then raise exception 'NO_LOCK'; end if;
+  select rev into cur from public.cal_journal where day = p_day;
+  if coalesce(cur, 0) <> p_rev then raise exception 'STALE'; end if;
+  if p_sealed is null then
+    delete from public.cal_journal where day = p_day;
+    return 0;
+  end if;
+  insert into public.cal_journal (day, sealed, shared) values (p_day, p_sealed, nullif(p_shared, 'null'::jsonb))
+  on conflict (day) do update set sealed = excluded.sealed, shared = excluded.shared, rev = public.cal_journal.rev + 1
+  returning rev into cur;
+  return cur;
+end $$;
+
+create or replace function public.cal_journal_reset(k text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.cal_role(k) <> 'her' then raise exception 'NOT_ALLOWED'; end if;
+  delete from public.cal_journal where day is not null;
+  update public.cal_config set journal_lock = null where id = 1;
+end $$;
+
+grant execute on function public.cal_journal_open(text), public.cal_journal_lock(text, jsonb),
+  public.cal_journal_save(text, date, text, jsonb, int), public.cal_journal_reset(text) to anon;
+
 -- Your two private codes. Keep "your_code" to yourself.
 select giver_key as your_code, her_key as her_code from public.cal_config where id = 1;
