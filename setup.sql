@@ -50,7 +50,7 @@ end $$;
 
 -- Each day can hold two notes: '2027-01-05' opens if it was crossed off, '2027-01-05h' if it was hard.
 -- 'm7' is a letter that opens at 7 days in total.
--- The first kind is never lost: after a hard day it opens with the next day that is crossed off.
+-- Neither is lost: the one that didn't fit opens with the next day of its kind.
 create or replace function public.cal_note(k text, p_slot text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare r text := public.cal_role(k);
@@ -59,7 +59,8 @@ begin
      and not exists (select 1 from public.cal_days
        where day::text || case status when 'hard' then 'h' else '' end = p_slot)
      and not exists (select 1 from public.cal_days d join public.cal_days w on w.day > d.day
-       where d.day::text = p_slot and d.status = 'hard' and w.status = 'won')
+       where (d.day::text = p_slot and d.status = 'hard' and w.status = 'won')
+          or (d.day::text || 'h' = p_slot and d.status = 'won' and w.status = 'hard'))
      and not (p_slot ~ '^m\d{1,4}$'
        and (select count(*) from public.cal_days where status = 'won') >= substr(p_slot, 2)::int) then
     raise exception 'STILL_SEALED';

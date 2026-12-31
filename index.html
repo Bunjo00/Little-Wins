@@ -464,15 +464,19 @@ async function busy(btn,fn){ btn.disabled=true; try{ await fn(); }catch(e){ toas
 
 /* ---------- her side ---------- */
 async function mark(day,status){ await store.mark(day,status); if(status) S.days[day]=status; else delete S.days[day]; fresh=status==="won"?day:null; }
-// a hard day opens its own note, or the general hard-day note if that one is empty
-async function dayNote(day){ return S.days[day]==="hard"?await store.note(day+"h")||await store.note("slip"):store.note(day); }
-// notes from hard days wait, and arrive with the next day that gets crossed off
-function waiting(day){ const before=Object.keys(S.days).filter(d=>d<day).sort().reverse(), out=[];
-  for(const d of before){ if(S.days[d]==="won") break; if(S.slots.includes(d)) out.unshift(d); } return out; }
+// Each day has two notes. The one that didn't fit waits: unused "made it" notes arrive with the next
+// crossed-off day, unused hard-day notes arrive with the next hard day.
+const suffix=day=>S.days[day]==="hard"?"h":"";
+function waiting(day){ const kind=S.days[day], x=suffix(day), out=[];
+  for(const d of Object.keys(S.days).filter(d=>d<day).sort().reverse()){ if(S.days[d]===kind) break; if(S.slots.includes(d+x)) out.push(d); }
+  return kind==="hard"?out:out.reverse(); }
 async function dayView(day,empty){
-  const won=S.days[day]==="won", saved=won?waiting(day):[];
-  const [n,...old]=await Promise.all([dayNote(day),...saved.map(d=>store.note(d))]);
-  return h("div",{className:"stack"},(n||!old.length)&&noteEl(n,empty),old.flatMap((x,i)=>x&&[h("h2",{style:"margin-top:8px"},"Saved for you from "+nice(saved[i])),noteEl(x)]));
+  const hard=S.days[day]==="hard", rest=waiting(day), own=await store.note(day+suffix(day)), box=h("div",{className:"stack"});
+  const add=async d=>{ const n=await store.note(d+suffix(day)); if(n) box.append(h("h2",{style:"margin-top:8px"},hard?"Another note for you":"Saved for you from "+nice(d)),noteEl(n)); };
+  if(own||!rest.length) box.append(noteEl(own||(hard?await store.note("slip"):null),empty));
+  for(let k=own&&hard?0:hard?1:3;k>0&&rest.length;k--) await add(rest.shift());
+  if(rest.length){ const b=h("button",{className:"btn",onclick:()=>busy(b,async()=>{ await add(rest[0]); rest.shift(); snd.paper(); rest.length?(label(),box.append(b)):b.remove(); })}), label=()=>b.textContent=`Open another note 💌 (${rest.length} more)`; label(); box.append(b); }
+  return box;
 }
 async function showDay(day){
   const st=S.days[day], v=await dayView(day,S.days[day]==="won"?"No note was left for this day. It still counts.":"One hard day doesn't undo the others."); if(!fresh) snd.paper();
@@ -498,9 +502,10 @@ function askHard(day){
       await mark(day,"hard"); render(); await showSpecial("slip",day); })},"Mark it"),closeBtn("Not now")));
 }
 async function showSpecial(slot,day){
-  const n=day?await dayNote(day):await store.note(slot), slip=slot==="slip"; snd.paper();
+  const empty=slot==="slip"?"One hard day doesn't undo the others. Tomorrow has its own square.":"You don't have to sort this out alone. Call or message someone you trust, even if you don't know what to say.";
+  const v=day?await dayView(day,empty):noteEl(await store.note(slot),empty), slip=slot==="slip"; snd.paper();
   openDlg(slip?"After a hard day":"A hard moment",pal({sleepy:true}),h("h2",{},slip?"Thank you for being honest.":"Stay here a minute."),slip&&safety(),
-    noteEl(n,slip?"One hard day doesn't undo the others. Tomorrow has its own square.":"You don't have to sort this out alone. Call or message someone you trust, even if you don't know what to say."),
+    v,
     day&&S.slots.includes(day)&&h("p",{style:"font-weight:600"},"There's something else for you too. It's being kept safe for the next day you scratch off."),
     h("div",{className:"row"},reach(),closeBtn()),!slip&&safety());
 }
@@ -557,7 +562,7 @@ function editDay(day,hard=S.days[day]==="hard"){
   const who=S.settings.her, st=S.days[day];
   const tab=(on,t,slot)=>h("button",{"aria-pressed":String(on===hard),onclick:async()=>{ if(on!==hard&&await keepDraft()) busy(document.createElement("button"),()=>editDay(day,on)); }},t+(S.slots.includes(slot)?" ✓":""));
   const tabs=h("div",{className:"modes two",role:"group","aria-label":"Which note"},tab(false,who?`If ${who} makes it`:"If they make it",day),tab(true,"If it's a hard day",day+"h"));
-  return editNote(day+(hard?"h":""),nice(day),hard?(st==="hard"?"This was a hard one. They can read this now.":"Opens only if they mark this day as hard. If it's empty, your note for any hard day shows instead."):(st==="won"?"Already crossed off. They can read this now.":st==="hard"?(Object.keys(S.days).some(d=>d>day&&S.days[d]==="won")?"This was a hard one, so it arrived with their next win. They can read this now.":"This was a hard one, so this is waiting for their next win."):"Opens when they scratch this day off. If the day is hard, it waits for their next win."),tabs);
+  return editNote(day+(hard?"h":""),nice(day),hard?(st==="hard"?"This was a hard one. They can read this now.":st==="won"?(Object.keys(S.days).some(d=>d>day&&S.days[d]==="hard")?"They made it this day, so this reached them on a later hard day. They can read it now.":"They made it this day, so this is waiting for a hard day."):"Opens if they mark this day as hard. If they make it, it waits for the next hard day."):(st==="won"?"Already crossed off. They can read this now.":st==="hard"?(Object.keys(S.days).some(d=>d>day&&S.days[d]==="won")?"This was a hard one, so it arrived with their next win. They can read this now.":"This was a hard one, so this is waiting for their next win."):"Opens when they scratch this day off. If the day is hard, it waits for their next win."),tabs);
 }
 let keepDraft=async()=>true;
 async function editNote(slot,title,hint,tabs){
@@ -629,8 +634,8 @@ function giverLeft(){
 }
 
 /* ---------- keepsake: every note already opened, in one file ---------- */
-function openedNotes(){ const lastWin=Object.keys(S.days).filter(d=>S.days[d]==="won").sort().pop()||"", out=[];
-  for(const d of Object.keys(S.days).sort()){ if(S.days[d]==="won"||d<lastWin) out.push([d,nice(d)+", "+d.slice(0,4)]); if(S.days[d]==="hard") out.push([d+"h",nice(d)+", "+d.slice(0,4)]); }
+function openedNotes(){ const last=k=>Object.keys(S.days).filter(d=>S.days[d]===k).sort().pop()||"", lastWin=last("won"), lastHard=last("hard"), out=[];
+  for(const d of Object.keys(S.days).sort()){ if(S.days[d]==="won"||d<lastWin) out.push([d,nice(d)+", "+d.slice(0,4)]); if(S.days[d]==="hard"||d<lastHard) out.push([d+"h",nice(d)+", "+d.slice(0,4)]); }
   MILES.filter(m=>m<=won()).forEach(m=>out.push(["m"+m,m+" days"])); return out.filter(([k])=>S.slots.includes(k)); }
 async function saveNotes(){
   const list=openedNotes(); if(!list.length){ toast("There are no opened notes to save yet."); return; } toast("Gathering your notes…");
