@@ -57,10 +57,14 @@ textarea.paper::placeholder{color:#80617a}
 .letter .media{justify-items:center;padding:4px}
 .letter .media img{background:#fff;padding:10px 10px 32px;border-radius:4px;box-shadow:0 8px 20px -8px #0006;rotate:1.5deg;max-height:62vh}
 .letter .media img:nth-child(even){rotate:-1.5deg}
+.safe{border:2px solid var(--mark);border-radius:22px;padding:14px 18px;display:grid;gap:10px;justify-items:start}
 .jbtn{display:flex;align-items:center;gap:14px;text-align:left;border:0;background:var(--paper);border-radius:28px;padding:14px 20px 14px 34px;position:relative;min-height:84px;overflow:hidden}
 .jbtn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:18px;background:radial-gradient(circle at 50% 50%,var(--paper) 3.5px,#0000 4px) 0 0/18px 17px,var(--mark)}
 .jbtn svg{width:54px;height:54px;flex:none} .jbtn b{display:block;font-size:1.2rem;font-weight:600;line-height:1.2}
 .jbtn:active{transform:scale(.98)}
+.ask{text-align:center;font-weight:600;font-size:1.15rem}
+.nudge button{animation:hop .5s ease-in-out both}.nudge button:nth-child(5n+2){animation-delay:.06s}.nudge button:nth-child(5n+3){animation-delay:.12s}.nudge button:nth-child(5n+4){animation-delay:.18s}.nudge button:nth-child(5n){animation-delay:.24s}
+@keyframes hop{40%{transform:translateY(-9px)}}
 .feel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .feel button{border:3px solid transparent;background:var(--wash);border-radius:22px;padding:8px 2px;display:grid;justify-items:center;line-height:1.15;font-size:.86rem;gap:2px}
 .feel svg{width:min(100%,62px);aspect-ratio:1;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
@@ -389,10 +393,10 @@ function pageJournal(day){
   const grow=()=>{ ta.style.height="auto"; ta.style.height=Math.max(290,ta.scrollHeight+4)+"px"; };
   const touch=()=>{ p.dirty=true; clearTimeout(p.timer); p.timer=setTimeout(()=>flush(p).then(drawMonth),900); };
   ta.addEventListener("input",()=>{ e.text=ta.value; snd.tick(); grow(); touch(); });
-  const go=async d=>{ if(d>today()) return; if(await flush(p)||confirm("This page hasn't saved. Leave it anyway?")){ clearTimeout(p.timer); if(jp===p){ snd.paper(); pageJournal(d); } } };
+  const go=async d=>{ if(d>today()||!rated()) return; if(await flush(p)||confirm("This page hasn't saved. Leave it anyway?")){ clearTimeout(p.timer); if(jp===p){ snd.paper(); pageJournal(d); } } };
   const shift=n=>{ const d=parse(day); d.setDate(d.getDate()+n); return iso(d); };
   const row=h("div",{className:"feel",role:"group","aria-label":"How do you feel, from 1 to 10?"}), kind=h("div");
-  const drawMood=()=>{ row.replaceChildren(...MOODS.map((n,i)=>h("button",{"aria-pressed":String(e.mood===i+1),"aria-label":`${i+1} out of 10, ${n}`,onclick:()=>{ e.mood=e.mood===i+1?0:i+1; snd.pop(i+1); drawMood(); touch(); row.children[i].focus(); }},face(i+1),h("b",{},String(i+1)),h("span",{},n))));
+  const drawMood=()=>{ row.replaceChildren(...MOODS.map((n,i)=>h("button",{"aria-pressed":String(e.mood===i+1),"aria-label":`${i+1} out of 10, ${n}`,onclick:()=>{ e.mood=e.mood===i+1&&!e.text.trim()?0:i+1; ask.textContent=ASK; snd.pop(i+1); drawMood(); touch(); row.children[i].focus(); }},face(i+1),h("b",{},String(i+1)),h("span",{},n))));
     kind.replaceChildren(...(e.mood&&e.mood<=4?[h("div",{className:"row"},h("span",{},"That sounds hard. Thank you for writing it down."),h("button",{className:"btn",onclick:async b=>{ if(await flush(p)) busy(b.target,()=>showSpecial("moment")); }},"Open the note for hard moments"))]:[])); };
   const share=h("button",{className:"link",onclick:()=>{ if(!e.shared&&!e.text.trim()&&!e.mood){ toast("Write something first."); return; }
     if(!e.shared&&!confirm(`Let ${who} read this page? It stays shared, including later changes, until you stop.`)) return; e.shared=!e.shared; drawShare(); touch(); }});
@@ -404,14 +408,19 @@ function pageJournal(day){
       g.append(h("button",{className:"mday"+(d===day?" now":"")+(x?" has":""),disabled:d>today(),"aria-label":nice(d)+(x?", written"+(x.mood?`, ${x.mood} out of 10`:""):""),onclick:()=>go(d)},x&&x.mood?face(x.mood):null,h("span",{},String(i)))); }
     const mv=k=>{month=new Date(y,m+k,1);drawMonth();};
     cal.replaceChildren(h("div",{className:"calhead",style:"margin:0"},h("button",{className:"btn","aria-label":"Previous month",onclick:()=>mv(-1)},"‹"),h("h2",{},month.toLocaleDateString("en",{month:"long",year:"numeric"})),h("button",{className:"btn","aria-label":"Next month",onclick:()=>mv(1)},"›")),g); };
+  const ASK=day===today()?"How was today, from 1 to 10?":"How was this day, from 1 to 10?";
+  const ask=h("p",{className:"ask",role:"status"},ASK);
+  // every written page gets a rating, good day or hard day; the writing itself is already saved
+  const rated=()=>{ if(!e.text.trim()||e.mood) return true; flush(p); ask.textContent="One last thing. "+ASK; row.classList.remove("nudge"); void row.offsetWidth; row.classList.add("nudge");
+    ask.scrollIntoView({block:"center",behavior:"smooth"}); row.firstChild.focus({preventScroll:true}); snd.pop(3); return false; };
   drawMood(); drawShare(); drawMonth();
   openDlg("My journal",h("div",{className:"calhead",style:"margin:0"},h("button",{className:"btn","aria-label":"Day before",onclick:()=>go(shift(-1))},"‹"),h("h2",{style:"text-align:center"},nice(day)),h("button",{className:"btn","aria-label":"Day after",disabled:day>=today(),onclick:()=>go(shift(1))},"›")),
-    h("p",{style:"text-align:center;font-weight:600"},day===today()?"How are you feeling today?":"How did you feel?"),row,kind,ta,
+    ta,ask,row,kind,
     h("div",{className:"row",style:"justify-content:space-between"},status,share),
     h("div",{className:"row"},closeBtn("Done"),h("button",{className:"btn",onclick:async()=>{ if(await flush(p)) saveCopy(); }},"Save a copy"),
       h("button",{className:"link",onclick:async()=>{ if(!await flush(p)){toast("This page hasn't saved yet.");return;} J.key=null; J.entries={}; await keepKey(false); guard=null; $("#dlg").close(); toast("Journal locked."); }},"Lock journal")),cal);
   grow();
-  guard=()=>{ if(!p.dirty) return true; flush(p).then(ok=>{ if(ok||confirm("This page hasn't saved. Close anyway?")){ p.dirty=false; clearTimeout(p.timer); guard=null; $("#dlg").close(); } }); return false; };
+  guard=()=>{ if(!rated()) return false; if(!p.dirty) return true; flush(p).then(ok=>{ if(ok||confirm("This page hasn't saved. Close anyway?")){ p.dirty=false; clearTimeout(p.timer); guard=null; $("#dlg").close(); } }); return false; };
   onClose=()=>{ if(p.dirty) flush(p); if(jp===p) jp=null; };
 }
 function saveCopy(){
@@ -448,6 +457,8 @@ function askDay(day){
 }
 function reach(){ const p=(S.settings.phone||"").replace(/[^\d+]/g,""); if(!p) return [];
   return [h("a",{className:"btn main",href:"tel:"+p},"Call "+from()),h("a",{className:"btn",href:"sms:"+p},"Text "+from())]; }
+function safety(){ const p=(S.settings.help||"").replace(/[^\d+]/g,"");
+  return h("div",{className:"safe"},h("p",{},h("b",{},"Are you okay right now?")," If you're hurt or don't feel safe, call emergency services or go to the nearest emergency room. You deserve care, whatever happened."),p&&h("a",{className:"btn",href:"tel:"+p},"Call "+S.settings.help)); }
 function askHard(day){
   const n=won();
   openDlg("A hard day",h("h2",{},day===today()?"Today was a hard one?":"It was a hard one?"),
@@ -457,9 +468,9 @@ function askHard(day){
 }
 async function showSpecial(slot){
   const n=await store.note(slot), slip=slot==="slip"; snd.paper();
-  openDlg(slip?"After a hard day":"A hard moment",pal({sleepy:true}),h("h2",{},slip?"Thank you for being honest.":"Stay here a minute."),
+  openDlg(slip?"After a hard day":"A hard moment",pal({sleepy:true}),h("h2",{},slip?"Thank you for being honest.":"Stay here a minute."),slip&&safety(),
     noteEl(n,slip?"One hard day doesn't undo the others. Tomorrow has its own square.":"You don't have to sort this out alone. Call or message someone you trust, even if you don't know what to say."),
-    h("div",{className:"row"},reach(),closeBtn()));
+    h("div",{className:"row"},reach(),closeBtn()),!slip&&safety());
 }
 function foil(box,done){
   const c=h("canvas",{"aria-hidden":"true"}); box.append(c);
@@ -497,7 +508,7 @@ function herLeft(){
   return h("div",{className:"left"},
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("p",{className:"soft",dir:"auto"},name?`${name}, it's ${nice(t)}`:nice(t)),
       h("h1",{className:"count"},h("b",{},String(n)),h("span",{},dayWord(n),h("br"),"crossed off"),pal()),
-      since!=null&&h("p",{className:"soft",style:"margin-top:14px"},`${since} since your last hard day. The big number never goes down for one.`)),
+      since!=null&&h("p",{className:"soft",style:"margin-top:14px"},"Every day here still counts. A hard day never takes one away.")),
     box,
     !st&&!before&&h("div",{className:"row",style:"gap:4px 22px"},
       h("button",{className:"link",onclick:e=>busy(e.target,cross)},"Cross it off without scratching"),
@@ -548,7 +559,7 @@ function settingsDlg(){
   const s=S.settings, f={}; let dirty=false;
   const field=(k,label,p={})=>h("label",{},label,f[k]=h("input",{value:s[k]||"",oninput:()=>dirty=true,...p}));
   openDlg("Settings",h("h2",{},"Settings"),field("her","Their name"),field("from","Your name, as they call you"),
-    field("start","First day",{type:"date"}),field("phone","Your phone number, with country code",{type:"tel",placeholder:"For the Call and Text buttons"}),
+    field("start","First day",{type:"date"}),field("phone","Your phone number, with country code",{type:"tel",placeholder:"For the Call and Text buttons"}),field("help","Emergency or helpline number where they live",{type:"tel",placeholder:"Shown on hard days and hard moments"}),
     h("div",{className:"row"},h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{
       const n={...S.settings}; for(const k in f) n[k]=f[k].value.trim(); await store.saveSettings(n); S.settings=n; dirty=false; $("#dlg").close(); render(); toast("Saved."); })},"Save"),closeBtn("Cancel")));
   guard=()=>!dirty||confirm("Close without saving?");
