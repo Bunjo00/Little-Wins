@@ -66,6 +66,8 @@ textarea.paper::placeholder{color:#80617a}
 @media(min-width:860px){.tank{height:min(620px,calc(100dvh - 60px));min-height:420px;border-radius:99px;position:sticky;top:28px}.tank svg{left:38%;width:44px;height:44px;margin-left:-22px}}
 .medal{display:grid;justify-items:center;line-height:1.1;font-size:1.25rem;font-weight:600}.medal svg{width:150px;height:150px;animation:stick .7s cubic-bezier(.3,1.7,.5,1) both}.medal b{font-size:5rem;line-height:.95;font-weight:700}
 .safe{border:2px solid var(--mark);border-radius:22px;padding:14px 18px;display:grid;gap:10px;justify-items:start}
+.hardbtn{display:flex;align-items:center;gap:14px;text-align:left;background:var(--paper);border:2.5px dashed var(--hard);border-radius:28px;padding:12px 20px;min-height:80px;line-height:1.3}
+.hardbtn svg{width:54px;height:54px;flex:none}.hardbtn b{display:block;font-size:1.15rem;font-weight:600}.hardbtn:hover{border-style:solid}.hardbtn:active{transform:scale(.98)}
 .jbtn{display:flex;align-items:center;gap:14px;text-align:left;border:0;background:var(--paper);border-radius:28px;padding:14px 20px 14px 34px;position:relative;min-height:84px;overflow:hidden}
 .jbtn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:18px;background:radial-gradient(circle at 50% 50%,var(--paper) 3.5px,#0000 4px) 0 0/18px 17px,var(--mark)}
 .jbtn svg{width:54px;height:54px;flex:none} .jbtn b{display:block;font-size:1.2rem;font-weight:600;line-height:1.2}
@@ -512,7 +514,7 @@ function foil(box,done){
     x.fillStyle=g; x.fillRect(0,0,w,ht);
     const im=new Image(), key=cells; im.onload=()=>{ if(key!==cells||cells.size) return; x.globalAlpha=.55; for(let i=0,px=26;px<w;i++,px+=74) for(const py of [i%2?14:34,ht-(i%2?70:52)]) x.drawImage(im,px-20,py,40,40); x.globalAlpha=1; };
     im.src="data:image/svg+xml,"+encodeURIComponent(sticker(theme,v("--foil2"),{sleepy:true}).outerHTML.replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"'));
-    x.fillStyle=v("--foil-ink"); x.textAlign="center"; x.font="600 28px "+v("--ui"); x.fillText("Scratch today off",w/2,ht/2+2);
+    x.fillStyle=v("--foil-ink"); x.textAlign="center"; x.font="600 "+(w<360?21:27)+"px "+v("--ui"); x.fillText("I made it! Scratch today off",w/2,ht/2+2);
     x.font="500 16px "+v("--ui"); x.fillText("Rub with your finger or mouse",w/2,ht/2+30); };
   paint(); document.fonts?.ready.then(()=>{ if(cells&&!cells.size&&!over) paint(); });
   new ResizeObserver(()=>{ if(!over&&Math.abs(box.getBoundingClientRect().width-w)>1) paint(); }).observe(box);
@@ -540,12 +542,12 @@ function herLeft(){
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("p",{className:"soft",dir:"auto"},name?`${name}, it's ${nice(t)}`:nice(t)),
       h("h1",{className:"count"},h("b",{},String(n)),h("span",{},dayWord(n),h("br"),"crossed off"),pal()),
       since!=null&&h("p",{className:"soft",style:"margin-top:14px"},"Every day here still counts. A hard day never takes one away."),
-      next&&h("p",{className:"next"},`${next-n} more ${dayWord(next-n)} until a surprise`),
+      next&&h("p",{className:"next"},`Scratch off ${next-n} more ${dayWord(next-n)} for a surprise 💌`),
       earned.length>0&&h("div",{className:"row",style:"margin-top:12px"},earned.map(m=>h("button",{className:"btn",onclick:e=>busy(e.currentTarget,()=>showMile(m,false))},`💌 ${m} days`)))),
     box,
-    !st&&!before&&h("div",{className:"row",style:"gap:4px 22px"},
-      h("button",{className:"link",onclick:e=>busy(e.target,cross)},"Cross it off without scratching"),
-      h("button",{className:"link",onclick:()=>askHard(t)},"Today was a hard one")),
+    !st&&!before&&h("div",{className:"stack",style:"gap:6px"},
+      h("button",{className:"hardbtn",onclick:()=>askHard(t)},sticker(theme,"#cdc6d9",{sleepy:true,z:1.2}),h("span",{},h("b",{},"Today was a hard one"),h("span",{className:"soft"},"Didn't make it today? Tap here instead of scratching. It's okay."))),
+      h("button",{className:"link",onclick:e=>busy(e.target,cross)},"I made it, cross it off without scratching")),
     h("button",{className:"btn main",onclick:e=>busy(e.target,()=>showSpecial("moment"))},"I'm having a hard moment"),
     h("button",{className:"jbtn",onclick:e=>busy(e.currentTarget,()=>openJournal())},sticker(theme,THEMES[theme].stamps[2],{mood:4,z:1.2}),h("span",{},h("b",{},"My journal"),h("span",{className:"soft"},"How are you feeling today?"))));
 }
