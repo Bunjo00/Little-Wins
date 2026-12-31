@@ -18,7 +18,7 @@ Open `index.html` to try it straight away. Until step 1 is done, everything stay
 
 ## 3. Open it
 
-- **You:** open the site and enter `your_code`. Fill in Settings, then tap any day to add to it.
+- **You:** open the site and enter `your_code`. Fill in Settings, then tap any day to write its two notes: one that opens if the day is crossed off, and one that opens if it was hard.
 - **Them:** press **Copy their link** and send it privately. It opens the calendar on any tablet or PC, with the same data on each.
 
 ## The look

@@ -54,6 +54,7 @@ p.paper::before{content:"";position:absolute;top:-13px;left:50%;width:92px;heigh
 textarea.paper{display:block;color-scheme:light;resize:none;min-height:180px}
 textarea.paper::placeholder{color:#80617a}
 .write{overflow:hidden}
+.letter .media p.paper{width:100%;margin-bottom:6px}.letter .media p.paper:nth-of-type(odd){rotate:.8deg}
 .letter .media{justify-items:center;padding:4px}
 .letter .media img{background:#fff;padding:10px 10px 32px;border-radius:4px;box-shadow:0 8px 20px -8px #0006;rotate:1.5deg;max-height:62vh}
 .letter .media img:nth-child(even){rotate:-1.5deg}
@@ -95,6 +96,7 @@ textarea.paper::placeholder{color:#80617a}
 .under .pal,.stack>.pal{width:96px;margin:0 auto}
 .stack>.pal{margin:0}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--paper);border-radius:999px;padding:5px;margin-bottom:10px}
+.modes.two{grid-template-columns:1fr 1fr;background:var(--wash);margin:0}
 .modes button{border:0;background:none;border-radius:999px;min-height:44px;font-weight:600}
 .modes button[aria-pressed=true]{background:var(--mark);color:var(--on-mark)}
 .moods{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -104,6 +106,8 @@ textarea.paper::placeholder{color:#80617a}
 .bit{position:fixed;width:34px;height:34px;pointer-events:none;z-index:8}
 .day.hard{background:none;color:#3a2340}
 .day i{position:absolute;right:11%;top:11%;width:8px;height:8px;border-radius:50%;background:var(--mark)}
+.day i.hd{right:auto;left:11%;background:#a79dbb;outline:2px solid var(--paper)}
+.key .hn::before{background:#a79dbb}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;color:var(--soft);margin-top:14px}
 .key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--mark)}
 .key .h::before{background:#cdc6d9}
@@ -281,7 +285,8 @@ function blobURL(src){ // blob: plays more reliably than data: on iPad
   const b=atob(m[2]), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
   const u=URL.createObjectURL(new Blob([a],{type:m[1]})); blobs.push(u); return u;
 }
-function mediaEl(m){ const u=blobURL(m.src); if(!u) return null;
+function mediaEl(m){ if(m.kind==="text") return h("p",{className:"note paper",dir:"auto"},m.src);
+  const u=blobURL(m.src); if(!u) return null;
   return m.kind==="image"?h("img",{src:u,alt:"Photo for this day"}):h("audio",{src:u,controls:true,preload:"metadata"}); }
 function noteEl(n,empty){
   if(!n) return h("p",{className:"soft"},empty);
@@ -443,10 +448,12 @@ async function busy(btn,fn){ btn.disabled=true; try{ await fn(); }catch(e){ toas
 
 /* ---------- her side ---------- */
 async function mark(day,status){ await store.mark(day,status); if(status) S.days[day]=status; else delete S.days[day]; fresh=status==="won"?day:null; }
+// a hard day opens its own note, or the general hard-day note if that one is empty
+async function dayNote(day){ return S.days[day]==="hard"?await store.note(day+"h")||await store.note("slip"):store.note(day); }
 async function showDay(day){
-  const st=S.days[day], n=await store.note(day); if(!fresh) snd.paper();
+  const st=S.days[day], n=await dayNote(day); if(!fresh) snd.paper();
   openDlg(nice(day), h("h2",{},nice(day)), h("p",{className:"soft"},st==="won"?"You crossed this one off.":"This was a hard one."),
-    noteEl(n,"No note was left for this day. It still counts."),
+    noteEl(n,st==="won"?"No note was left for this day. It still counts.":"One hard day doesn't undo the others."),
     h("div",{className:"row"},closeBtn(),h("button",{className:"link",onclick:e=>busy(e.target,async()=>{await mark(day,null);$("#dlg").close();render();})},"Undo this mark")));
 }
 function askDay(day){
@@ -464,10 +471,10 @@ function askHard(day){
   openDlg("A hard day",h("h2",{},day===today()?"Today was a hard one?":"It was a hard one?"),
     h("p",{},n?`Your ${n} ${dayWord(n)} stay yours. Nothing goes back to zero.`:"That's okay to say here. Nothing is lost by marking it."),
     h("div",{className:"row"},h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{
-      await mark(day,"hard"); render(); await showSpecial("slip"); })},"Mark it"),closeBtn("Not now")));
+      await mark(day,"hard"); render(); await showSpecial("slip",day); })},"Mark it"),closeBtn("Not now")));
 }
-async function showSpecial(slot){
-  const n=await store.note(slot), slip=slot==="slip"; snd.paper();
+async function showSpecial(slot,day){
+  const n=day?await dayNote(day):await store.note(slot), slip=slot==="slip"; snd.paper();
   openDlg(slip?"After a hard day":"A hard moment",pal({sleepy:true}),h("h2",{},slip?"Thank you for being honest.":"Stay here a minute."),slip&&safety(),
     noteEl(n,slip?"One hard day doesn't undo the others. Tomorrow has its own square.":"You don't have to sort this out alone. Call or message someone you trust, even if you don't know what to say."),
     h("div",{className:"row"},reach(),closeBtn()),!slip&&safety());
@@ -504,7 +511,7 @@ function herLeft(){
   if(before) box.append(h("div",{className:"under center"},h("h2",{},"Your first day is "+nice(start())+".")));
   else if(!st){ box.append(h("div",{className:"under center","aria-hidden":"true"},pal(),h("h2",{},"I'm proud of you."))); requestAnimationFrame(()=>foil(box,cross)); }
   else { const u=h("div",{className:"under"},h("p",{className:"soft"},"Opening…")); box.append(u); const id=drawn;
-    store.note(t).then(x=>{ if(id===drawn) u.replaceChildren(h("h2",{},st==="won"?"Today is crossed off.":"Today was hard, and you're still here."),noteEl(x,"No note for today. The day still counts.")); },e=>{u.replaceChildren(h("p",{},e.message))}); }
+    dayNote(t).then(x=>{ if(id===drawn) u.replaceChildren(h("h2",{},st==="won"?"Today is crossed off.":"Today was hard, and you're still here."),noteEl(x,st==="won"?"No note for today. The day still counts.":"One hard day doesn't undo the others. Tomorrow has its own square.")); },e=>{u.replaceChildren(h("p",{},e.message))}); }
   return h("div",{className:"left"},
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("p",{className:"soft",dir:"auto"},name?`${name}, it's ${nice(t)}`:nice(t)),
       h("h1",{className:"count"},h("b",{},String(n)),h("span",{},dayWord(n),h("br"),"crossed off"),pal()),
@@ -518,13 +525,21 @@ function herLeft(){
 }
 
 /* ---------- giver side ---------- */
-async function editNote(slot,title,hint){
+function editDay(day,hard=S.days[day]==="hard"){
+  const who=S.settings.her, st=S.days[day];
+  const tab=(on,t,slot)=>h("button",{"aria-pressed":String(on===hard),onclick:async()=>{ if(on!==hard&&await keepDraft()) busy(document.createElement("button"),()=>editDay(day,on)); }},t+(S.slots.includes(slot)?" ✓":""));
+  const tabs=h("div",{className:"modes two",role:"group","aria-label":"Which note"},tab(false,who?`If ${who} makes it`:"If they make it",day),tab(true,"If it's a hard day",day+"h"));
+  return editNote(day+(hard?"h":""),nice(day),hard?(st==="hard"?"This was a hard one. They can read this now.":"Opens only if they mark this day as hard. If it's empty, your note for any hard day shows instead."):(st==="won"?"Already crossed off. They can read this now.":"Opens when they scratch this day off."),tabs);
+}
+let keepDraft=async()=>true;
+async function editNote(slot,title,hint,tabs){
   const old=await store.note(slot)||{body:"",media:[]};
-  const media=[...old.media]; let dirty=false, rec=null, asking=false, gone=false;
+  const media=old.media.map(m=>({...m})); let dirty=false, rec=null, asking=false, gone=false;
   const ta=h("textarea",{className:"paper",dir:"auto",value:old.body,oninput:()=>dirty=true,placeholder:"Write to them here"});
   const list=h("div",{className:"stack"}), err=h("p",{className:"err",role:"alert"});
-  const draw=()=>list.replaceChildren(...media.map((m,i)=>h("div",{className:"att media"},mediaEl(m),
-    h("button",{className:"link",onclick:()=>{media.splice(i,1);dirty=true;draw();}},m.kind==="image"?"Remove photo":"Remove memo"))));
+  const words=m=>h("textarea",{className:"paper",dir:"auto",value:m.src,"aria-label":"Another note",placeholder:"Another little note",oninput:e=>{m.src=e.target.value;dirty=true;}});
+  const draw=()=>list.replaceChildren(...media.map((m,i)=>h("div",{className:"att media"},m.kind==="text"?words(m):mediaEl(m),
+    h("button",{className:"link",onclick:()=>{media.splice(i,1);dirty=true;draw();}},m.kind==="image"?"Remove photo":m.kind==="text"?"Remove note":"Remove memo"))));
   const add=(kind,src)=>{ if(gone) return; if(media.reduce((a,m)=>a+m.src.length,src.length)>9e6){err.textContent="That's too much for one day. Remove something or use a shorter memo.";return;}
     media.push({kind,src}); dirty=true; draw(); };
   const pic=h("input",{type:"file",accept:"image/*",multiple:true,hidden:true,onchange:async()=>{ err.textContent="";
@@ -545,12 +560,14 @@ async function editNote(slot,title,hint){
     r.onstop=async()=>{clearInterval(iv);s.getTracks().forEach(t=>t.stop());rec=null;recBtn.textContent="Record a memo";
       if(parts.length) add("audio",await readURL(new Blob(parts,{type:(r.mimeType||"audio/webm").split(";")[0]}))); save.disabled=false;};
     r.start(); }},"Record a memo");
-  const save=h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{ const n={body:ta.value.trim(),media};
-    await store.saveNote(slot,n); const has=n.body||media.length; S.slots=S.slots.filter(x=>x!==slot); if(has)S.slots.push(slot);
-    dirty=false; $("#dlg").close(); render(); toast(has?"Saved.":"Cleared."); })},"Save");
+  const store1=async()=>{ const n={body:ta.value.trim(),media:media.map(m=>m.kind==="text"?{...m,src:m.src.trim()}:m).filter(m=>m.src)}; await store.saveNote(slot,n); const has=n.body||n.media.length;
+    S.slots=S.slots.filter(x=>x!==slot); if(has)S.slots.push(slot); dirty=false; return has; };
+  const save=h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{ const has=await store1(); $("#dlg").close(); render(); toast(has?"Saved.":"Cleared."); })},"Save");
+  keepDraft=async()=>{ if(rec||asking){toast("Stop the recording first.");return false;} if(!dirty) return true;
+    try{ const has=await store1(); render(); toast(has?"Saved.":"Cleared."); return true; }catch(x){toast(x.message);return false;} };
   draw();
-  openDlg(title,h("h2",{},title),hint&&h("p",{className:"soft"},hint),h("label",{},"Message",ta),list,
-    h("div",{className:"row"},h("button",{className:"btn",onclick:()=>pic.click()},"Add photo or GIF"),recBtn,h("button",{className:"btn",onclick:()=>aud.click()},"Add audio file"),pic,aud),
+  openDlg(title,h("h2",{},title),tabs,hint&&h("p",{className:"soft"},hint),h("label",{},"Message",ta),list,
+    h("div",{className:"row"},h("button",{className:"btn",onclick:()=>{ err.textContent=""; media.push({kind:"text",src:""}); dirty=true; draw(); list.lastChild.querySelector("textarea").focus(); }},"Add another note"),h("button",{className:"btn",onclick:()=>pic.click()},"Add photo or GIF"),recBtn,h("button",{className:"btn",onclick:()=>aud.click()},"Add audio file"),pic,aud),
     err,h("div",{className:"row"},save,closeBtn("Cancel")));
   guard=()=>!(dirty||rec)||confirm("Close without saving?");
   onClose=()=>{gone=true; if(rec) rec.stop();};
@@ -565,14 +582,14 @@ function settingsDlg(){
   guard=()=>!dirty||confirm("Close without saving?");
 }
 function giverLeft(){
-  const n=won(), t=today(), ahead=S.slots.filter(x=>/^\d/.test(x)&&x>=t).length, st=S.days[t], her=S.settings.her||"They";
+  const n=won(), t=today(), ahead=new Set(S.slots.filter(x=>/^\d/.test(x)&&x>=t).map(x=>x.slice(0,10))).size, st=S.days[t], her=S.settings.her||"They";
   const sp=(slot,label,hint)=>h("button",{className:"btn",style:"justify-content:space-between;gap:12px;text-align:left",onclick:e=>busy(e.currentTarget,()=>editNote(slot,label,hint))},label,h("span",{className:"soft"},S.slots.includes(slot)?"Written":"Empty"));
   return h("div",{className:"left"},
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("h1",{className:"count"},h("b",{},String(ahead)),h("span",{},dayWord(ahead)+" ahead",h("br"),"with a note"),pal()),
       h("p",{className:"soft",style:"margin-top:14px"},`${her==="They"?"They have":her+" has"} crossed off ${n} ${dayWord(n)}. Today is ${st==="won"?"crossed off":st==="hard"?"marked as a hard one":"not marked yet"}.`)),
-    h("p",{},"Tap any day on the calendar to add a message, photo, GIF or voice memo."),
+    h("p",{},"Tap any day to write two notes: one for if they make it, one for if it's hard. Add photos, GIFs or voice memos to either."),
     h("section",{className:"stack",style:"gap:10px"},h("h2",{},"Write these two first"),
-      sp("moment","For a hard moment","Opens whenever they press “I'm having a hard moment.”"),sp("slip","For after a hard day","Opens when they mark a day as a hard one.")),
+      sp("moment","For a hard moment","Opens whenever they press “I'm having a hard moment.”"),sp("slip","For any hard day","Opens on a hard day that has no hard-day note of its own.")),
     h("section",{className:"stack",style:"gap:10px"},h("h2",{},"Journal pages shared with you"),
       Object.keys(S.shared||{}).length?h("div",{className:"row"},Object.keys(S.shared).sort().reverse().map(d=>h("button",{className:"btn",onclick:()=>{ const x=S.shared[d]; snd.paper();
         openDlg(nice(d),h("h2",{},nice(d)),x.mood&&h("div",{className:"row"},h("span",{style:"width:64px"},face(x.mood)),h("b",{},`${x.mood} out of 10, ${MOODS[x.mood-1]}`)),noteEl({body:x.text||"",media:[]}),closeBtn()); }},parse(d).toLocaleDateString("en",{day:"numeric",month:"short"})))):h("p",{className:"soft"},"Their journal is private. If they share a page, it shows up here.")),
@@ -588,16 +605,16 @@ function calendar(){
   const g=h("div",{className:"grid"}); ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>g.append(h("div",{className:"dow"},d)));
   for(let i=(new Date(y,m,1).getDay()+6)%7;i>0;i--) g.append(h("span"));
   for(let i=1,N=new Date(y,m+1,0).getDate();i<=N;i++){
-    const d=iso(new Date(y,m,i)), st=S.days[d], has=S.slots.includes(d), off=!giver&&!st&&(d>t||(start()&&d<start()));
+    const d=iso(new Date(y,m,i)), st=S.days[d], has=S.slots.includes(d)||(giver&&S.slots.includes(d+"h")), off=!giver&&!st&&(d>t||(start()&&d<start()));
     g.append(h("button",{className:"day"+(d===t?" now":"")+(st==="hard"?" hard":st==="won"?" won":"")+(fresh===d?" fresh":""),disabled:off,
-      "aria-label":nice(d)+(st==="won"?", crossed off":st==="hard"?", a hard one":"")+(has?", has a note":""),
-      onclick:e=>busy(e.currentTarget,async()=>giver?editNote(d,nice(d)):st?showDay(d):askDay(d))},
-      st&&stamp(d,st==="hard"),st?h("b",{},String(i)):String(i),has&&(giver||!st)&&h("i")));
+      "aria-label":nice(d)+(st==="won"?", crossed off":st==="hard"?", a hard one":"")+(has&&!giver?", has a note":"")+(giver&&S.slots.includes(d)?", has a note for making it":"")+(giver&&S.slots.includes(d+"h")?", has a hard-day note":""),
+      onclick:e=>busy(e.currentTarget,async()=>giver?editDay(d):st?showDay(d):askDay(d))},
+      st&&stamp(d,st==="hard"),st?h("b",{},String(i)):String(i),giver?[S.slots.includes(d)&&h("i"),S.slots.includes(d+"h")&&h("i",{className:"hd"})]:has&&!st&&h("i")));
   }
   return h("section",{className:"cal","aria-label":"Calendar"},
     h("div",{className:"calhead"},h("button",{className:"btn","aria-label":"Previous month",onclick:()=>go(-1)},"‹"),
       h("h2",{"aria-live":"polite"},view.toLocaleDateString("en",{month:"long",year:"numeric"})),h("button",{className:"btn","aria-label":"Next month",onclick:()=>go(1)},"›")),
-    g,h("div",{className:"key"},h("span",{},giver?"Has a note":"Something is waiting"),h("span",{className:"h"},"A hard day, resting")),
+    g,h("div",{className:"key"},...[h("span",{},giver?"Note for making it":"Something is waiting"),giver&&h("span",{className:"hn"},"Note for a hard day"),h("span",{className:"h"},"A hard day, resting")].filter(Boolean)),
     !giver&&h("p",{className:"soft",style:"font-size:.88rem;margin-top:12px"},(S.settings.from||"The person who made this")+" can see the days you mark."));
 }
 function render(){

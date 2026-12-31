@@ -12,10 +12,12 @@ create table if not exists public.cal_days (
   status text not null check (status in ('won', 'hard'))
 );
 create table if not exists public.cal_notes (
-  slot text primary key check (slot ~ '^(\d{4}-\d{2}-\d{2}|moment|slip)$'),
+  slot text primary key check (slot ~ '^(\d{4}-\d{2}-\d{2}h?|moment|slip)$'),
   body text not null default '',
   media jsonb not null default '[]'
 );
+alter table public.cal_notes drop constraint if exists cal_notes_slot_check;
+alter table public.cal_notes add constraint cal_notes_slot_check check (slot ~ '^(\d{4}-\d{2}-\d{2}h?|moment|slip)$');
 insert into public.cal_config (id) values (1) on conflict do nothing;
 
 -- Nobody can touch the tables directly; everything goes through the functions below.
@@ -46,13 +48,14 @@ begin
     'slots', (select coalesce(jsonb_agg(slot), '[]') from public.cal_notes));
 end $$;
 
--- Her code only opens a dated note once that day is marked.
+-- Each day can hold two notes: '2027-01-05' opens if it was crossed off, '2027-01-05h' if it was hard.
 create or replace function public.cal_note(k text, p_slot text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare r text := public.cal_role(k);
 begin
   if r = 'her' and p_slot not in ('moment', 'slip')
-     and not exists (select 1 from public.cal_days where day::text = p_slot) then
+     and not exists (select 1 from public.cal_days
+       where day::text || case status when 'hard' then 'h' else '' end = p_slot) then
     raise exception 'STILL_SEALED';
   end if;
   return (select jsonb_build_object('body', body, 'media', media)
