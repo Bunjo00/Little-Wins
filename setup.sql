@@ -49,13 +49,16 @@ begin
 end $$;
 
 -- Each day can hold two notes: '2027-01-05' opens if it was crossed off, '2027-01-05h' if it was hard.
+-- The first kind is never lost: after a hard day it opens with the next day that is crossed off.
 create or replace function public.cal_note(k text, p_slot text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare r text := public.cal_role(k);
 begin
   if r = 'her' and p_slot not in ('moment', 'slip')
      and not exists (select 1 from public.cal_days
-       where day::text || case status when 'hard' then 'h' else '' end = p_slot) then
+       where day::text || case status when 'hard' then 'h' else '' end = p_slot)
+     and not exists (select 1 from public.cal_days d join public.cal_days w on w.day > d.day
+       where d.day::text = p_slot and d.status = 'hard' and w.status = 'won') then
     raise exception 'STILL_SEALED';
   end if;
   return (select jsonb_build_object('body', body, 'media', media)

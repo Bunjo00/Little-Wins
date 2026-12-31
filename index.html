@@ -450,10 +450,18 @@ async function busy(btn,fn){ btn.disabled=true; try{ await fn(); }catch(e){ toas
 async function mark(day,status){ await store.mark(day,status); if(status) S.days[day]=status; else delete S.days[day]; fresh=status==="won"?day:null; }
 // a hard day opens its own note, or the general hard-day note if that one is empty
 async function dayNote(day){ return S.days[day]==="hard"?await store.note(day+"h")||await store.note("slip"):store.note(day); }
+// notes from hard days wait, and arrive with the next day that gets crossed off
+function waiting(day){ const before=Object.keys(S.days).filter(d=>d<day).sort().reverse(), out=[];
+  for(const d of before){ if(S.days[d]==="won") break; if(S.slots.includes(d)) out.unshift(d); } return out; }
+async function dayView(day,empty){
+  const won=S.days[day]==="won", saved=won?waiting(day):[];
+  const [n,...old]=await Promise.all([dayNote(day),...saved.map(d=>store.note(d))]);
+  return h("div",{className:"stack"},(n||!old.length)&&noteEl(n,empty),old.flatMap((x,i)=>x&&[h("h2",{style:"margin-top:8px"},"Saved for you from "+nice(saved[i])),noteEl(x)]));
+}
 async function showDay(day){
-  const st=S.days[day], n=await dayNote(day); if(!fresh) snd.paper();
+  const st=S.days[day], v=await dayView(day,S.days[day]==="won"?"No note was left for this day. It still counts.":"One hard day doesn't undo the others."); if(!fresh) snd.paper();
   openDlg(nice(day), h("h2",{},nice(day)), h("p",{className:"soft"},st==="won"?"You crossed this one off.":"This was a hard one."),
-    noteEl(n,st==="won"?"No note was left for this day. It still counts.":"One hard day doesn't undo the others."),
+    v,
     h("div",{className:"row"},closeBtn(),h("button",{className:"link",onclick:e=>busy(e.target,async()=>{await mark(day,null);$("#dlg").close();render();})},"Undo this mark")));
 }
 function askDay(day){
@@ -477,6 +485,7 @@ async function showSpecial(slot,day){
   const n=day?await dayNote(day):await store.note(slot), slip=slot==="slip"; snd.paper();
   openDlg(slip?"After a hard day":"A hard moment",pal({sleepy:true}),h("h2",{},slip?"Thank you for being honest.":"Stay here a minute."),slip&&safety(),
     noteEl(n,slip?"One hard day doesn't undo the others. Tomorrow has its own square.":"You don't have to sort this out alone. Call or message someone you trust, even if you don't know what to say."),
+    day&&S.slots.includes(day)&&h("p",{style:"font-weight:600"},"There's something else for you too. It's being kept safe for the next day you scratch off."),
     h("div",{className:"row"},reach(),closeBtn()),!slip&&safety());
 }
 function foil(box,done){
@@ -511,7 +520,7 @@ function herLeft(){
   if(before) box.append(h("div",{className:"under center"},h("h2",{},"Your first day is "+nice(start())+".")));
   else if(!st){ box.append(h("div",{className:"under center","aria-hidden":"true"},pal(),h("h2",{},"I'm proud of you."))); requestAnimationFrame(()=>foil(box,cross)); }
   else { const u=h("div",{className:"under"},h("p",{className:"soft"},"Opening…")); box.append(u); const id=drawn;
-    dayNote(t).then(x=>{ if(id===drawn) u.replaceChildren(h("h2",{},st==="won"?"Today is crossed off.":"Today was hard, and you're still here."),noteEl(x,st==="won"?"No note for today. The day still counts.":"One hard day doesn't undo the others. Tomorrow has its own square.")); },e=>{u.replaceChildren(h("p",{},e.message))}); }
+    dayView(t,st==="won"?"No note for today. The day still counts.":"One hard day doesn't undo the others. Tomorrow has its own square.").then(x=>{ if(id===drawn) u.replaceChildren(h("h2",{},st==="won"?"Today is crossed off.":"Today was hard, and you're still here."),x); },e=>{u.replaceChildren(h("p",{},e.message))}); }
   return h("div",{className:"left"},
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("p",{className:"soft",dir:"auto"},name?`${name}, it's ${nice(t)}`:nice(t)),
       h("h1",{className:"count"},h("b",{},String(n)),h("span",{},dayWord(n),h("br"),"crossed off"),pal()),
@@ -529,7 +538,7 @@ function editDay(day,hard=S.days[day]==="hard"){
   const who=S.settings.her, st=S.days[day];
   const tab=(on,t,slot)=>h("button",{"aria-pressed":String(on===hard),onclick:async()=>{ if(on!==hard&&await keepDraft()) busy(document.createElement("button"),()=>editDay(day,on)); }},t+(S.slots.includes(slot)?" ✓":""));
   const tabs=h("div",{className:"modes two",role:"group","aria-label":"Which note"},tab(false,who?`If ${who} makes it`:"If they make it",day),tab(true,"If it's a hard day",day+"h"));
-  return editNote(day+(hard?"h":""),nice(day),hard?(st==="hard"?"This was a hard one. They can read this now.":"Opens only if they mark this day as hard. If it's empty, your note for any hard day shows instead."):(st==="won"?"Already crossed off. They can read this now.":"Opens when they scratch this day off."),tabs);
+  return editNote(day+(hard?"h":""),nice(day),hard?(st==="hard"?"This was a hard one. They can read this now.":"Opens only if they mark this day as hard. If it's empty, your note for any hard day shows instead."):(st==="won"?"Already crossed off. They can read this now.":st==="hard"?(Object.keys(S.days).some(d=>d>day&&S.days[d]==="won")?"This was a hard one, so it arrived with their next win. They can read this now.":"This was a hard one, so this is waiting for their next win."):"Opens when they scratch this day off. If the day is hard, it waits for their next win."),tabs);
 }
 let keepDraft=async()=>true;
 async function editNote(slot,title,hint,tabs){
