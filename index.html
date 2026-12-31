@@ -34,7 +34,7 @@ h1,h2,p{margin:0} h2{font-size:1.25rem;line-height:1.25;text-wrap:balance}
 #bar button{border:1.5px solid currentColor;background:none;color:inherit;border-radius:9px;min-height:40px;padding:4px 12px}
 #bar button[aria-pressed=true]{background:var(--page);color:var(--ink)}
 .layout{display:grid;gap:36px}
-@media(min-width:860px){.layout{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:52px;align-items:start}}
+@media(min-width:860px){.layout{grid-template-columns:minmax(0,5fr) 92px minmax(0,6fr);gap:32px;align-items:start}}
 .brand{font-size:1.5rem;font-weight:600;line-height:1.2;color:var(--mark);margin-bottom:4px}
 .count{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin:10px 0 4px}
 .count b{font-size:clamp(6rem,17vw,10rem);line-height:.78;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -58,6 +58,13 @@ textarea.paper::placeholder{color:#80617a}
 .letter .media{justify-items:center;padding:4px}
 .letter .media img{background:#fff;padding:10px 10px 32px;border-radius:4px;box-shadow:0 8px 20px -8px #0006;rotate:1.5deg;max-height:62vh}
 .letter .media img:nth-child(even){rotate:-1.5deg}
+.next{margin-top:14px;font-weight:600}
+.tank{position:relative;height:170px;border-radius:34px;border:6px solid var(--paper);background:color-mix(in srgb,var(--paper) 55%,#0000);overflow:hidden;box-shadow:0 10px 24px -14px #0006;isolation:isolate}
+.tank canvas{cursor:pointer;touch-action:pan-y;transition:none}
+.tank svg{position:absolute;left:50%;top:0;width:52px;height:52px;margin-left:-26px;pointer-events:none;will-change:transform}
+.tank::after{content:"";position:absolute;left:9px;top:16px;bottom:16px;width:8px;border-radius:9px;background:#fff;opacity:.4;pointer-events:none}
+@media(min-width:860px){.tank{height:min(620px,calc(100dvh - 60px));min-height:420px;border-radius:99px;position:sticky;top:28px}.tank svg{left:38%;width:44px;height:44px;margin-left:-22px}}
+.medal{display:grid;justify-items:center;line-height:1.1;font-size:1.25rem;font-weight:600}.medal svg{width:150px;height:150px;animation:stick .7s cubic-bezier(.3,1.7,.5,1) both}.medal b{font-size:5rem;line-height:.95;font-weight:700}
 .safe{border:2px solid var(--mark);border-radius:22px;padding:14px 18px;display:grid;gap:10px;justify-items:start}
 .jbtn{display:flex;align-items:center;gap:14px;text-align:left;border:0;background:var(--paper);border-radius:28px;padding:14px 20px 14px 34px;position:relative;min-height:84px;overflow:hidden}
 .jbtn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:18px;background:radial-gradient(circle at 50% 50%,var(--paper) 3.5px,#0000 4px) 0 0/18px 17px,var(--mark)}
@@ -214,11 +221,18 @@ function moods(){ return h("div",{className:"moods",role:"group","aria-label":"P
     if(S.role==="giver"){const n={...S.settings,theme:k};await store.saveSettings(n);S.settings=n;}
     else try{localStorage.setItem("cal-theme",k)}catch{S.settings.theme=k}
     render(); snd.pop(Object.keys(THEMES).indexOf(k)); $(".moods [aria-pressed=true]").focus({preventScroll:true}); })},sticker(k,t.stamps[0]),t.name))); }
-function celebrate(){ snd.win(); if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-  const b=$(".today").getBoundingClientRect();
-  for(let i=0;i<16;i++){ const e=sticker(theme,THEMES[theme].stamps[i%4]); e.classList.add("bit"); e.style.left=b.left+b.width/2-17+"px"; e.style.top=b.top+b.height/2-17+"px"; document.body.append(e);
-    const a=i/16*6.28, d=110+Math.random()*130;
-    e.animate([{transform:"scale(.2)",opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d-50}px) rotate(${Math.random()*200-100}deg)`,opacity:1,offset:.6},{transform:`translate(${Math.cos(a)*d*1.1}px,${Math.sin(a)*d+90}px)`,opacity:0}],{duration:1500,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>e.remove(); } }
+/* ---------- milestones: change or add numbers here ---------- */
+const MILES=[7,30,100];
+const hitMile=before=>MILES.find(m=>before<m&&won()>=m);
+async function showMile(m,party){ let n=null; try{n=await store.note("m"+m)}catch(e){toast(e.message)}
+  openDlg(m+" days",h("div",{className:"medal"},sticker(theme,THEMES[theme].stamps[0],{mood:5,z:1.15}),h("b",{},String(m)),h("span",{},"days, all yours")),
+    noteEl(n,"Look how far you've come. Every one of these days was you."),h("div",{className:"row",style:"justify-content:center"},closeBtn(party?"Keep going":"Close")));
+  if(party){ snd.big(); burst($("#dlg"),innerWidth/2,Math.min(innerHeight/2,300),34,1.7); setTimeout(()=>$("#dlg").open&&burst($("#dlg"),innerWidth/2,innerHeight*.45,22,2.2),650); } else snd.paper(); }
+function burst(host,x,y,count,far=1){ if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  for(let i=0;i<count;i++){ const e=sticker(theme,THEMES[theme].stamps[i%4],{mood:i%3?4:5}); e.classList.add("bit"); e.style.left=x-17+"px"; e.style.top=y-17+"px"; host.append(e);
+    const a=i/count*6.28, d=(110+Math.random()*130)*far;
+    e.animate([{transform:"scale(.2)",opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d-50}px) rotate(${Math.random()*200-100}deg)`,opacity:1,offset:.6},{transform:`translate(${Math.cos(a)*d*1.1}px,${Math.sin(a)*d+90}px)`,opacity:0}],{duration:1500+far*300,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>e.remove(); } }
+function celebrate(){ snd.win(); const b=$(".today").getBoundingClientRect(); burst(document.body,b.left+b.width/2,b.top+b.height/2,16); }
 
 /* ---------- storage: one shape, two places ---------- */
 const cfg = window.CAL_CONFIG||{};
@@ -322,7 +336,7 @@ function hiss(freq,vol,len,q=1,to){ const a=audio(); if(!a) return; const s=a.cu
   f.frequency.setValueAtTime(freq,s); if(to) f.frequency.exponentialRampToValueAtTime(to,s+len); g.gain.setValueAtTime(.0001,s); g.gain.exponentialRampToValueAtTime(vol,s+len*.25); g.gain.exponentialRampToValueAtTime(.0001,s+len);
   n.connect(f).connect(g).connect(a.destination); n.start(s,Math.random()*.5); n.stop(s+len+.02); }
 const buzz=ms=>{ if(soundOn()) try{navigator.vibrate?.(ms)}catch{} };
-const snd={pop:(n=2)=>{tone(n);buzz(8)}, tick:()=>hiss(1500+Math.random()*900,.035,.035,2.5), paper:()=>hiss(900,.07,.26,.7,3600),
+const snd={big:()=>{[0,2,3,5,3,5,7,10].forEach((n,i)=>tone(n,.13,i*.12));[0,3,5].forEach(n=>tone(n,.08,1));buzz([15,50,15,50,30])}, pop:(n=2)=>{tone(n);buzz(8)}, tick:()=>hiss(1500+Math.random()*900,.035,.035,2.5), paper:()=>hiss(900,.07,.26,.7,3600),
   win:()=>{[0,2,3,5,7].forEach((n,i)=>tone(n,.12,i*.09));buzz([12,40,18])}};
 let lastRub=0; function rubSound(dist){ const n=performance.now(); if(n-lastRub<45) return; lastRub=n; hiss(1900+Math.min(dist,60)*28,.035+Math.min(dist,50)*.0011,.09,.9); buzz(4); }
 
@@ -467,7 +481,7 @@ async function showDay(day){
 function askDay(day){
   openDlg(nice(day),h("h2",{},nice(day)),h("p",{},"How did this day go?"),
     h("div",{className:"row"},
-      h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{await mark(day,"won");snd.win();render();await showDay(day);})},"Cross it off"),
+      h("button",{className:"btn main",onclick:e=>busy(e.target,async()=>{const was=won(); await mark(day,"won");snd.win();render(); const m=hitMile(was); if(m) await showMile(m,true); else await showDay(day);})},"Cross it off"),
       h("button",{className:"btn",onclick:()=>askHard(day)},"It was a hard one"),closeBtn("Not now")));
 }
 function reach(){ const p=(S.settings.phone||"").replace(/[^\d+]/g,""); if(!p) return [];
@@ -513,9 +527,10 @@ function foil(box,done){
   c.onpointerup=c.onpointercancel=()=>last=null;
 }
 function herLeft(){
+  const next=MILES.find(m=>m>won()), earned=MILES.filter(m=>m<=won());
   const t=today(), n=won(), since=sinceHard(), st=S.days[t], name=S.settings.her;
   const box=h("section",{className:"today","aria-label":"Today"});
-  const cross=async()=>{ await mark(t,"won"); celebrate(); setTimeout(render,350); };
+  const cross=async()=>{ const was=won(); await mark(t,"won"); celebrate(); setTimeout(render,350); const m=hitMile(was); if(m) setTimeout(()=>showMile(m,true),1500); };
   const before=start()&&t<start();
   if(before) box.append(h("div",{className:"under center"},h("h2",{},"Your first day is "+nice(start())+".")));
   else if(!st){ box.append(h("div",{className:"under center","aria-hidden":"true"},pal(),h("h2",{},"I'm proud of you."))); requestAnimationFrame(()=>foil(box,cross)); }
@@ -524,7 +539,9 @@ function herLeft(){
   return h("div",{className:"left"},
     h("header",{},h("p",{className:"brand",dir:"auto"},brand()),h("p",{className:"soft",dir:"auto"},name?`${name}, it's ${nice(t)}`:nice(t)),
       h("h1",{className:"count"},h("b",{},String(n)),h("span",{},dayWord(n),h("br"),"crossed off"),pal()),
-      since!=null&&h("p",{className:"soft",style:"margin-top:14px"},"Every day here still counts. A hard day never takes one away.")),
+      since!=null&&h("p",{className:"soft",style:"margin-top:14px"},"Every day here still counts. A hard day never takes one away."),
+      next&&h("p",{className:"next"},`${next-n} more ${dayWord(next-n)} until a surprise`),
+      earned.length>0&&h("div",{className:"row",style:"margin-top:12px"},earned.map(m=>h("button",{className:"btn",onclick:e=>busy(e.currentTarget,()=>showMile(m,false))},`💌 ${m} days`)))),
     box,
     !st&&!before&&h("div",{className:"row",style:"gap:4px 22px"},
       h("button",{className:"link",onclick:e=>busy(e.target,cross)},"Cross it off without scratching"),
@@ -599,6 +616,8 @@ function giverLeft(){
     h("p",{},"Tap any day to write two notes: one for if they make it, one for if it's hard. Add photos, GIFs or voice memos to either."),
     h("section",{className:"stack",style:"gap:10px"},h("h2",{},"Write these two first"),
       sp("moment","For a hard moment","Opens whenever they press “I'm having a hard moment.”"),sp("slip","For any hard day","Opens on a hard day that has no hard-day note of its own.")),
+    h("section",{className:"stack",style:"gap:10px"},h("h2",{},"Surprise letters"),h("p",{className:"soft"},"Each one opens with a big celebration when their total reaches that many days. Hard days never move it further away."),
+      MILES.map(m=>sp("m"+m,`${m} days`,n>=m?"They've reached this. They can read it now.":`Opens when they've crossed off ${m} days. ${m-n} to go.`))),
     h("section",{className:"stack",style:"gap:10px"},h("h2",{},"Journal pages shared with you"),
       Object.keys(S.shared||{}).length?h("div",{className:"row"},Object.keys(S.shared).sort().reverse().map(d=>h("button",{className:"btn",onclick:()=>{ const x=S.shared[d]; snd.paper();
         openDlg(nice(d),h("h2",{},nice(d)),x.mood&&h("div",{className:"row"},h("span",{style:"width:64px"},face(x.mood)),h("b",{},`${x.mood} out of 10, ${MOODS[x.mood-1]}`)),noteEl({body:x.text||"",media:[]}),closeBtn()); }},parse(d).toLocaleDateString("en",{day:"numeric",month:"short"})))):h("p",{className:"soft"},"Their journal is private. If they share a page, it shows up here.")),
@@ -606,6 +625,53 @@ function giverLeft(){
       S.herKey&&h("button",{className:"btn main",onclick:async()=>{ const u=location.href.split("#")[0]+"#k="+S.herKey;
         try{await navigator.clipboard.writeText(u);toast("Link copied. Send it to them privately.")}catch{prompt("Copy this link:",u)} }},"Copy their link")));
 }
+
+/* ---------- keepsake: every note already opened, in one file ---------- */
+function openedNotes(){ const lastWin=Object.keys(S.days).filter(d=>S.days[d]==="won").sort().pop()||"", out=[];
+  for(const d of Object.keys(S.days).sort()){ if(S.days[d]==="won"||d<lastWin) out.push([d,nice(d)+", "+d.slice(0,4)]); if(S.days[d]==="hard") out.push([d+"h",nice(d)+", "+d.slice(0,4)]); }
+  MILES.filter(m=>m<=won()).forEach(m=>out.push(["m"+m,m+" days"])); return out.filter(([k])=>S.slots.includes(k)); }
+async function saveNotes(){
+  const list=openedNotes(); if(!list.length){ toast("There are no opened notes to save yet."); return; } toast("Gathering your notes…");
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]), parts=[], c=THEMES[theme].stamps;
+  for(const [k,title] of list){ const n=await store.note(k); if(!n) continue; const p=t=>`<p dir="auto">${esc(t)}</p>`;
+    parts.push(`<article><h2>${esc(title)}</h2>${n.body?p(n.body):""}${(n.media||[]).map(m=>m.kind==="text"?p(m.src):!/^data:(image|audio)\//.test(m.src)?"":m.kind==="image"?`<img alt="" src="${esc(m.src)}">`:`<audio controls src="${esc(m.src)}"></audio>`).join("")}</article>`); }
+  const html=`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(brand())}</title><style>body{font:18px/1.65 "Trebuchet MS",sans-serif;max-width:640px;margin:36px auto;padding:0 20px;color:#46293d;background:#fffaf8}article{margin:0 0 44px;break-inside:avoid}h2{font-size:19px;margin:0 0 10px}p{white-space:pre-wrap;margin:0 0 14px;padding:18px 20px;border-radius:8px;background:${c[0]}38;border-left:6px solid ${c[0]}}img{max-width:100%;border:10px solid #fff;border-bottom-width:30px;box-shadow:0 4px 16px #0003;box-sizing:border-box;display:block;margin:0 0 14px}audio{width:100%}</style><h1>${esc(brand())}</h1>${parts.join("")}</html>`;
+  const u=URL.createObjectURL(new Blob([html],{type:"text/html"})), a=h("a",{href:u,download:"my-notes.html"}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+  snd.pop(5); toast(`Saved ${parts.length} ${parts.length===1?"note":"notes"} to this device. They're still here too.`);
+}
+/* ---------- the liquid: rises with every day crossed off, never drops for a hard one ---------- */
+const T={box:null,c:null,face:null,lv:0,to:0,e:0,bub:[],run:false,seen:true,t:0,last:0};
+const level=n=>{ const m=[0,...MILES]; for(let i=1;i<m.length;i++) if(n<m[i]) return (i-1+(n-m[i-1])/(m[i]-m[i-1]))/MILES.length; return 1; };
+function tank(){
+  const n=won(), still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if(!T.box){ T.c=h("canvas"); T.box=h("div",{className:"tank",role:"img"},T.c);
+    const poke=(e,big)=>{ const r=T.c.getBoundingClientRect(); T.e=Math.min(1,T.e+(big?.7:.05)); if(big){ for(let i=0;i<9;i++) bubble(e.clientX-r.left+Math.random()*24-12,r.height-4-Math.random()*20,3+Math.random()*6); snd.pop(Math.floor(Math.random()*6)); } };
+    T.c.addEventListener("pointerdown",e=>poke(e,true)); T.c.addEventListener("pointermove",e=>poke(e,false));
+    new ResizeObserver(()=>pour()).observe(T.box); new IntersectionObserver(x=>{T.seen=x[0].isIntersecting; if(T.seen) pour();}).observe(T.box); }
+  const to=.05+.85*level(n); if(to>T.to&&T.to) T.e=1; T.to=to; if(still) T.lv=to;
+  T.face?.remove(); T.face=sticker(theme,THEMES[theme].stamps[2],{mood:n?5:4,z:1.2}); T.box.append(T.face);
+  const next=MILES.find(m=>m>n); T.box.setAttribute("aria-label",`${n} ${dayWord(n)} of liquid in the jar`+(next?`, rising towards ${next}`:", full to the top")); requestAnimationFrame(pour); return T.box; }
+function bubble(x,y,r){ if(T.bub.length<60) T.bub.push({x,y,r,s:.35+r*.09+Math.random()*.4,w:Math.random()*6.28}); }
+function pour(){ if(T.run) return; T.run=true; T.last=performance.now(); requestAnimationFrame(flow); }
+function flow(now){
+  const c=T.c, W=c.clientWidth, H=c.clientHeight, still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  if(!W||!T.seen||document.hidden){ T.run=false; return; }
+  const dt=Math.min(3,(now-T.last)/16.7); T.last=now; T.t+=dt*.035; T.e*=.985**dt; T.lv+=(T.to-T.lv)*(1-.975**dt);
+  const d=Math.min(devicePixelRatio||1,2); if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){ c.width=Math.round(W*d); c.height=Math.round(H*d); }
+  const x=c.getContext("2d"), th=THEMES[theme], css=document.documentElement.style, top=H*(1-T.lv), amp=(still?2:3)+T.e*13, k=W>200?6.28/210:6.28/95;
+  x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,W,H);
+  const y=(px,ph)=>top+Math.sin(px*k+T.t*1.7+ph)*amp+Math.sin(px*k*.53-T.t*1.1+ph*2)*amp*.6;
+  const wave=(ph,fill,a)=>{ x.globalAlpha=a; x.fillStyle=fill; x.beginPath(); x.moveTo(0,H); for(let px=0;px<=W+4;px+=4) x.lineTo(px,y(px,ph)); x.lineTo(W+4,H); x.fill(); x.globalAlpha=1; };
+  wave(2.2,th.stamps[1],.6); const g=x.createLinearGradient(0,top,0,H); g.addColorStop(0,th.stamps[0]); g.addColorStop(1,th.stamps[2]); wave(0,g,.95);
+  if(!still&&Math.random()<.05*dt*(W>200?2:1)) bubble(8+Math.random()*(W-16),H+6,1.5+Math.random()*5);
+  if(still&&!T.bub.length) for(let i=0;i<8;i++) bubble(8+Math.random()*(W-16),top+20+Math.random()*(H-top),2+Math.random()*4);
+  T.bub=T.bub.filter(b=>{ if(!still){ b.y-=b.s*dt; b.w+=.06*dt; } const bx=b.x+Math.sin(b.w)*2.5; if(b.y-b.r<y(bx,0)) return false;
+    x.fillStyle="#ffffff59"; x.strokeStyle="#ffffffc0"; x.lineWidth=1.2; x.beginPath(); x.arc(bx,b.y,b.r,0,6.3); x.fill(); x.stroke(); x.fillStyle="#fff"; x.beginPath(); x.arc(bx-b.r*.35,b.y-b.r*.35,b.r*.24,0,6.3); x.fill(); return true; });
+  x.font="600 14px "+getComputedStyle(document.documentElement).getPropertyValue("--ui"); x.textAlign="right";
+  MILES.forEach((m,i)=>{ const my=H*(1-(.05+.85*(i+1)/MILES.length)), under=my>top+4; x.strokeStyle=x.fillStyle=under?"#3a2340":css.getPropertyValue("--ink"); x.globalAlpha=.75; x.lineWidth=2; x.beginPath(); x.moveTo(W-13,my); x.lineTo(W,my); x.stroke(); x.globalAlpha=1; x.fillText(m,W-17,my+5); });
+  const fx=W>200?W/2:W*.38, fy=Math.max(4,Math.min(H-54,y(fx,0)-(W>200?36:31))), tilt=Math.atan2(y(fx+12,0)-y(fx-12,0),24)*40; T.face.style.transform=`translateY(${fy.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+  if(still&&Math.abs(T.to-T.lv)<.001){ T.run=false; return; } requestAnimationFrame(flow); }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&T.box) pour(); });
 
 /* ---------- calendar ---------- */
 function stamp(day,rest){ const n=+day.slice(8)+ +day.slice(5,7); const e=sticker(theme,rest?"#cdc6d9":THEMES[theme].stamps[n%4],{y:71,z:.72,sleepy:!!rest}); e.style.rotate=(n*37%17-8)+"deg"; return e; }
@@ -624,14 +690,15 @@ function calendar(){
     h("div",{className:"calhead"},h("button",{className:"btn","aria-label":"Previous month",onclick:()=>go(-1)},"‹"),
       h("h2",{"aria-live":"polite"},view.toLocaleDateString("en",{month:"long",year:"numeric"})),h("button",{className:"btn","aria-label":"Next month",onclick:()=>go(1)},"›")),
     g,h("div",{className:"key"},...[h("span",{},giver?"Note for making it":"Something is waiting"),giver&&h("span",{className:"hn"},"Note for a hard day"),h("span",{className:"h"},"A hard day, resting")].filter(Boolean)),
-    !giver&&h("p",{className:"soft",style:"font-size:.88rem;margin-top:12px"},(S.settings.from||"The person who made this")+" can see the days you mark."));
+    !giver&&h("p",{className:"soft",style:"font-size:.88rem;margin-top:12px"},(S.settings.from||"The person who made this")+" can see the days you mark."),
+    !giver&&h("button",{className:"btn",style:"margin-top:14px",onclick:e=>busy(e.currentTarget,saveNotes)},"Save my notes to this device"));
 }
 function render(){
   wear(); document.title=brand(); $("meta[name=apple-mobile-web-app-title]").content=brand(); drawn++; if(!$("#dlg").open){ blobs.forEach(URL.revokeObjectURL); blobs=[]; }
   const bar=$("#bar"); bar.hidden=REMOTE;
   if(!REMOTE){ const b=(r,t)=>h("button",{"aria-pressed":String(localRole===r),onclick:()=>{localRole=r;load();}},t);
     bar.replaceChildren(h("span",{},"Trying it out. Saved on this device only."),h("div",{className:"row"},b("giver","Your side"),b("her","Their side"))); }
-  $("#app").replaceChildren(h("div",{className:"layout"},S.role==="giver"?giverLeft():herLeft(),h("div",{},modes(),moods(),calendar()))); fresh=null;
+  $("#app").replaceChildren(h("div",{className:"layout"},S.role==="giver"?giverLeft():herLeft(),tank(),h("div",{},modes(),moods(),calendar()))); fresh=null;
 }
 function askCode(msg){
   wear();
